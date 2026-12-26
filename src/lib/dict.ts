@@ -7,7 +7,7 @@ export const toRegexPattern = (string: string) => {
   _str = _str
     .replace(/三栄町|四谷三栄町/g, '(三栄町|四谷三栄町)')
     .replace(/鬮野川|くじ野川|くじの川/g, '(鬮野川|くじ野川|くじの川)')
-    .replace(/柿碕町|柿さき町/g, '(柿碕町|柿さき町)')
+    .replace(/柿碕町|柿𥔎町|柿さき町/g, '(柿碕町|柿𥔎町|柿さき町)')
     .replace(/通り|とおり/g, '(通り|とおり)')
     .replace(/埠頭|ふ頭/g, '(埠頭|ふ頭)')
     .replace(/番町|番丁/g, '(番町|番丁)')
@@ -27,6 +27,7 @@ export const toRegexPattern = (string: string) => {
     .replace(/狛|拍/g, '(狛|拍)')
     .replace(/藪|薮/g, '(藪|薮)')
     .replace(/渕|淵/g, '(渕|淵)')
+    .replace(/箪|簞/g, '(箪|簞)')
     .replace(/エ|ヱ|え/g, '(エ|ヱ|え)')
     .replace(/曾|曽/g, '(曾|曽)')
     .replace(/舟|船/g, '(舟|船)')

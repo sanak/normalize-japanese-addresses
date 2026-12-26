@@ -100,7 +100,7 @@ describe(`basic tests`, () => {
         assertMatchCloseTo(res, {
           pref: '東京都',
           city: '江東区',
-          town: '豊洲一丁目',
+          town: '豊洲１丁目',
           addr: '2-27',
           level: 8,
           point: {
@@ -118,7 +118,9 @@ describe(`basic tests`, () => {
       '東京都町田市木曽東四丁目１４ーイ２２ ジオロニアマンション',
     )
     assertMatchCloseTo(res, {
-      other: '14-イ22 ジオロニアマンション',
+      addr: '14',
+      other: '-イ22 ジオロニアマンション',
+      level: 7,
     })
   })
 
@@ -127,7 +129,9 @@ describe(`basic tests`, () => {
       '東京都町田市木曽東四丁目１４ーＡ２２ ジオロニアマンション',
     )
     assertMatchCloseTo(res, {
-      other: '14-A22 ジオロニアマンション',
+      addr: '14',
+      other: '-A22 ジオロニアマンション',
+      level: 7,
     })
   })
 
@@ -136,14 +140,19 @@ describe(`basic tests`, () => {
       '東京都町田市木曽東四丁目一四━Ａ二二 ジオロニアマンション',
     )
     assertMatchCloseTo(res, {
-      other: '14-A22 ジオロニアマンション',
+      addr: '14',
+      other: '-A22 ジオロニアマンション',
+      level: 7,
     })
   })
 
   test('東京都江東区豊洲 四-2-27', async () => {
     const res = await normalize('東京都江東区豊洲 四-2-27')
     assertMatchCloseTo(res, {
-      town: '豊洲四丁目',
+      town: '豊洲４丁目',
+      addr: '2',
+      other: '-27',
+      level: 7,
     })
   })
 
@@ -181,21 +190,21 @@ describe(`basic tests`, () => {
   })
 
   test('町丁目名が判別できなかった場合、残った住所には漢数字->数字などの変換処理を施さない', async () => {
-    const res = await normalize('北海道滝川市一の坂町西')
+    const res = await normalize('北海道滝川市一の坂町三五')
     assert.strictEqual(res.level, 2)
     assert.strictEqual(res.town, undefined)
-    assert.strictEqual(res.other, '一の坂町西')
+    assert.strictEqual(res.other, '一の坂町三五')
   })
 
-  test('丁目の数字だけあるときは正しく「一丁目」まで補充できる', async () => {
+  test('丁目の数字だけあるときは正しく「１丁目」まで補充できる', async () => {
     const res = await normalize('東京都文京区小石川1')
-    assert.strictEqual(res.town, '小石川一丁目')
+    assert.strictEqual(res.town, '小石川１丁目')
     assert.strictEqual(res.other, '')
   })
 
-  test('丁目の数字だけあるときは正しく「一丁目」まで補充できる（以降も対応）', async () => {
+  test('丁目の数字だけあるときは正しく「１丁目」まで補充できる（以降も対応）', async () => {
     const res = await normalize('東京都文京区小石川1ビル名')
-    assert.strictEqual(res.town, '小石川一丁目')
+    assert.strictEqual(res.town, '小石川１丁目')
     assert.strictEqual(res.other, 'ビル名')
   })
 
@@ -240,11 +249,24 @@ describe(`basic tests`, () => {
     })
   })
 
-  test('柿碕町|柿さき町', async () => {
-    const addresses = ['愛知県安城市柿さき町', '愛知県安城市柿碕町']
+  test('箪 -> 簞', async () => {
+    const addresses = ['東京都新宿区箪笥町', '東京都新宿区簞笥町']
     for (const address of addresses) {
       const res = await normalize(address)
-      assert.strictEqual(res.town, '柿碕町')
+      assert.strictEqual(res.town, '簞笥町')
+      assert.strictEqual(res.level, 3)
+    }
+  })
+
+  test('柿碕町|柿𥔎町|柿さき町', async () => {
+    const addresses = [
+      '愛知県安城市柿さき町',
+      '愛知県安城市柿碕町',
+      '愛知県安城市柿𥔎町',
+    ]
+    for (const address of addresses) {
+      const res = await normalize(address)
+      assert.strictEqual(res.town, '柿𥔎町')
       assert.strictEqual(res.level, 3)
     }
   })
@@ -254,8 +276,8 @@ describe(`basic tests`, () => {
       const address = '愛知県豊田市西丹波町三五十'
       const res = await normalize(address)
       assertMatchCloseTo(res, {
-        town: '西丹波町',
-        other: '三五十',
+        town: '西丹波町三五十',
+        other: '',
         level: 3,
       })
     })
@@ -299,7 +321,8 @@ describe(`basic tests`, () => {
         pref: '東京都',
         city: '三宅村',
         town: '阿古',
-        level: 3,
+        addr: '1',
+        level: 8,
       })
     })
 
@@ -326,7 +349,7 @@ describe(`basic tests`, () => {
       assertMatchCloseTo(res, {
         pref: '東京都',
         city: '大島町',
-        town: '元町一丁目',
+        town: '元町１丁目',
         level: 3,
       })
     })

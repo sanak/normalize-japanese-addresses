@@ -323,7 +323,7 @@ async function fetchFromCache<T extends {}>(
 
 let cachedPrefecturePatterns: [SinglePrefecture, string][] | undefined =
   undefined
-const cachedCityPatterns: Map<number, [SingleCity, string][]> = new Map()
+const cachedCityPatterns: Map<string, [SingleCity, string][]> = new Map()
 let cachedPrefectures: PrefectureList | undefined = undefined
 const cachedTowns: { [key: string]: TownList } = {}
 let cachedSameNamedPrefectureCityRegexPatterns: [string, string][] | undefined =

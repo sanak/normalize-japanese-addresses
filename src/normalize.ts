@@ -208,6 +208,8 @@ async function normalizeAddrPart(
     groups.slice(0, groups.length - i).join('-'),
   )
   // TODO: rsdtの場合はrsdtと地番を両方取得する
+  // 住居表示の実施地区では住居表示だけ、未実施地区では地番だけを探す。
+  // 両方が混在する町字 (rsdt が 2) では、住居表示（街区を含む）に一致しなければ地番も探す。
   if (town.rsdt) {
     const res = await getRsdt(pref, city, town, apiVersion)
     for (const candidate of candidates) {
@@ -221,7 +223,8 @@ async function normalizeAddrPart(
         }
       }
     }
-  } else {
+  }
+  if (!town.rsdt || town.rsdt === 2) {
     const res = await getChiban(pref, city, town, apiVersion)
     for (const candidate of candidates) {
       for (const chiban of res) {

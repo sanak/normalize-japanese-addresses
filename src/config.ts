@@ -2,7 +2,7 @@ import { Config } from './normalize'
 
 // export const defaultEndpoint = 'http://localhost:8080/api/ja'
 export const defaultEndpoint =
-  'https://japanese-addresses-v2.geoloniamaps.com/api/ja'
+  'https://japanese-addresses-v2.geoloniamaps.com/api/v1/ja'
 
 export const currentConfig: Config = {
   japaneseAddressesApi: defaultEndpoint,

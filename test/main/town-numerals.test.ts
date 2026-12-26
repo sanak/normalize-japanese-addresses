@@ -18,14 +18,14 @@ test('matches kanji input against numeric town names without changing the return
     meta,
     data: [
       {
-        code: 10006,
+        code: '010006',
         pref: '北海道',
         pref_k: '',
         pref_r: '',
         point: [141, 43],
         cities: [
           {
-            code: 11053,
+            code: '011053',
             city: '札幌市',
             city_k: '',
             city_r: '',
