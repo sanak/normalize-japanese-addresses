@@ -10,7 +10,7 @@ import { normalize, config } from '../../src/main-node'
 
 async function downloadFile(file: string, destDir: string) {
   const resp = await fetch(
-    `https://japanese-addresses-v2.geoloniamaps.com/api/${file}`,
+    `https://japanese-addresses-v2.geoloniamaps.com/api/v1/${file}`,
   )
   // 失敗した応答の本文を保存してしまうと、後でローカルサーバーがそれを 200 で
   // 返し、セットアップの失敗が分かりにくいテストの失敗に化ける

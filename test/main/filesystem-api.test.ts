@@ -9,7 +9,7 @@ import { assertMatchCloseTo } from '../helpers'
 
 async function downloadFile(file: string, destDir: string) {
   const resp = await fetch(
-    `https://japanese-addresses-v2.geoloniamaps.com/api/${file}`,
+    `https://japanese-addresses-v2.geoloniamaps.com/api/v1/${file}`,
   )
   const outputFile = path.join(destDir, file)
   await fs.promises.mkdir(path.dirname(outputFile), { recursive: true })
@@ -47,7 +47,7 @@ describe(`API stored in filesystem`, () => {
     assertMatchCloseTo(res, {
       pref: '東京都',
       city: '渋谷区',
-      town: '道玄坂一丁目',
+      town: '道玄坂１丁目',
       level: 8,
     })
   })

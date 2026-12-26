@@ -70,7 +70,7 @@ function installOpenCounter() {
 
 async function downloadFile(file: string, destDir: string) {
   const resp = await fetch(
-    `https://japanese-addresses-v2.geoloniamaps.com/api/${file}`,
+    `https://japanese-addresses-v2.geoloniamaps.com/api/v1/${file}`,
   )
   if (!resp.ok) {
     throw new Error(`Failed to download ${file}: HTTP ${resp.status}`)

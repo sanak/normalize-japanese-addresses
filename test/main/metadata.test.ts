@@ -7,13 +7,13 @@ describe(`metadata tests`, () => {
     const res = await normalize('渋谷区道玄坂1-10-8')
     assert.strictEqual(res.metadata.input, '渋谷区道玄坂1-10-8')
 
-    assert.strictEqual(res.metadata.prefecture?.code, 130001)
+    assert.strictEqual(res.metadata.prefecture?.code, '130001')
     assert.strictEqual(res.metadata.prefecture?.pref, '東京都')
     assert.strictEqual(res.metadata.prefecture?.pref_k, 'トウキョウト')
     assert.strictEqual(res.metadata.prefecture?.pref_r, 'Tokyo')
     assert.ok(!('cities' in res.metadata.prefecture))
 
-    assert.strictEqual(res.metadata.city?.code, 131130)
+    assert.strictEqual(res.metadata.city?.code, '131130')
     assert.strictEqual(res.metadata.city?.city, '渋谷区')
     assert.strictEqual(res.metadata.city?.city_k, 'シブヤク')
     assert.strictEqual(res.metadata.city?.city_r, 'Shibuya-ku')
@@ -27,6 +27,12 @@ describe(`metadata tests`, () => {
     assert.strictEqual(res.metadata.rsdt?.rsdt_num, '8')
 
     assert.strictEqual(res.metadata.chiban, undefined)
+  })
+
+  test(`code は先頭の 0 を含む 6 桁の文字列`, async () => {
+    const res = await normalize('北海道札幌市中央区', { level: 2 })
+    assert.strictEqual(res.metadata.prefecture?.code, '010006')
+    assert.strictEqual(res.metadata.city?.code, '011011')
   })
 
   test(`the appropriate fields are not set if level is set`, async () => {

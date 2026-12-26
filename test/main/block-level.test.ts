@@ -19,14 +19,14 @@ const prefectures: PrefectureApi = {
   meta,
   data: [
     {
-      code: 130001,
+      code: '130001',
       pref: '東京都',
       pref_k: '',
       pref_r: '',
       point: [139.69, 35.68],
       cities: [
         {
-          code: 131059,
+          code: '131059',
           city: '文京区',
           city_k: '',
           city_r: '',
@@ -67,7 +67,7 @@ describe('街区だけに一致した住所', () => {
         oaza_cho: '白山',
         chome: '一丁目',
         chome_n: 1,
-        rsdt: true,
+        rsdt: 1,
         point: townPoint,
         csv_ranges: { 住居表示: range(rsdtSection) },
       },
