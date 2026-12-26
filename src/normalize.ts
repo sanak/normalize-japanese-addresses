@@ -32,6 +32,7 @@ import {
   NormalizeResult,
   NormalizeResultPoint,
   prefectureToResultPoint,
+  rsdtOrChibanToLevel,
   rsdtOrChibanToResultPoint,
   upgradePoint,
 } from './types'
@@ -449,7 +450,7 @@ export const normalize: Normalizer = async (
       point,
       rsdtOrChibanToResultPoint(normalizedAddrPart.rsdt),
     )
-    level = 8
+    level = rsdtOrChibanToLevel(normalizedAddrPart.rsdt)
   } else if (normalizedAddrPart.chiban) {
     addr = chibanToString(normalizedAddrPart.chiban)
     other = normalizedAddrPart.rest
