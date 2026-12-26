@@ -20,6 +20,7 @@ export type NormalizeResultPoint = {
    * - 1 - 都道府県の代表点（県庁所在地）の位置
    * - 2 - 市区町村の代表点（市役所など）の位置
    * - 3 - 丁目・町字の代表点の位置
+   * - 7 - 街区の代表点の位置
    * - 8 - 住居表示住所または地番の位置
    */
   level: number
@@ -46,7 +47,7 @@ export function isNormalizeResultPoint(
   }
 
   // Optionally, validate that level is one of the expected values
-  const validLevels = [1, 2, 3, 8]
+  const validLevels = [1, 2, 3, 7, 8]
   if (!validLevels.includes(level)) {
     return false
   }
@@ -84,6 +85,16 @@ export function machiAzaToResultPoint(
   }
 }
 
+/**
+ * 住居表示または地番に一致したときの正規化レベルを返します。
+ * 住居番号の無い住居表示の行は街区そのものを表すので、7 になります。
+ * CSV から読んだ行では、省略された住居番号は空文字になります。
+ */
+export function rsdtOrChibanToLevel(input: SingleRsdt | SingleChiban): 7 | 8 {
+  if ('prc_num1' in input) return 8
+  return input.rsdt_num || input.rsdt_num2 ? 8 : 7
+}
+
 export function rsdtOrChibanToResultPoint(
   input: SingleRsdt | SingleChiban,
 ): NormalizeResultPoint | undefined {
@@ -91,7 +102,7 @@ export function rsdtOrChibanToResultPoint(
   return {
     lat: input.point[1],
     lng: input.point[0],
-    level: 8,
+    level: rsdtOrChibanToLevel(input),
   }
 }
 
@@ -138,7 +149,7 @@ export type NormalizeResult = {
 
   /**
    * 住所の緯度経度
-   * 注意: 正規化レベルが8でも、位置情報は8でもない場合もあります。
+   * 注意: 正規化レベルが7や8でも、位置情報のレベルは異なる場合があります。
    */
   point?: NormalizeResultPoint
 
@@ -148,6 +159,7 @@ export type NormalizeResult = {
    * - 1 - 都道府県まで判別できた。
    * - 2 - 市区町村まで判別できた。
    * - 3 - 丁目・町字まで判別できた。
+   * - 7 - 街区符号まで判別できたが、住居番号は判別できなかった。
    * - 8 - 住居表示住所または地番の判別ができた。
    */
   level: number
