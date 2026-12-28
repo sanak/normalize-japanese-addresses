@@ -587,16 +587,24 @@ const isKanjiNumberFollewedByCho = (targetTownName: string) => {
   return kanjiNumbers.length > 0
 }
 
+// 省略できる「大字」「字」を置き換える。数字の直後の「字」(下江守町２字 など) は、
+// 省略を許すと地番 (下江守町2) と区別できなくなるため、省略できないものとして残す。
+const replaceOptionalAza = (name: string, replacement: string) =>
+  name.replace(/([0-9]?)(大?字)/g, (match, digit) =>
+    digit ? match : replacement,
+  )
+
 // 横棒の表記揺れと「大字」「字」の省略を、照合パターンと衝突判定で同じように扱う。
 const normalizeTownNameForPattern = (name: string) =>
-  name
-    .replace(/[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]/g, '[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]')
-    .replace(/大?字/g, '(大?字)?')
+  replaceOptionalAza(
+    name.replace(/[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]/g, '[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]'),
+    '(大?字)?',
+  )
 
-// 照合に使う町字名。入力は prenormalize で NFC になるため、町字名も NFC にそろえる。
-// 互換漢字 (U+FA46 の「渚」など) は NFC で別の文字に変わる。
+// 照合に使う町字名。入力は prenormalize で NFC になり、全角英数字は半角になるため、
+// 町字名も同じ形にそろえる。互換漢字 (U+FA46 の「渚」など) は NFC で別の文字に変わる。
 const townNameForMatch = (town: SingleMachiAza) =>
-  machiAzaName(town).normalize('NFC')
+  zen2han(machiAzaName(town).normalize('NFC'))
 
 export const getTownRegexPatterns = async (
   pref: SinglePrefecture,
@@ -653,17 +661,12 @@ export const getTownRegexPatterns = async (
 
       // 少ない文字数の地名に対してミスマッチしないように文字の長さ順にソート
       towns.sort((a, b) => {
-        let aLen = townNameForMatch(a).length
-        let bLen = townNameForMatch(b).length
-
         // 「大字」「字」を含む場合、優先度を低く設定する。
         // 大字XX と XXYY、大字XX字YY と XXYY が存在するケースもあるので、 XXYY を先にマッチしたい。
-        // 正規表現生成時（toRegexPattern手前の /大?字/g 置換）は出現する「大字」「字」すべてを
-        // 省略可能として扱うため、ここでも出現するすべての「大字」「字」の分だけ長さを差し引く。
-        const discount = (name: string) =>
-          (name.match(/大?字/g) || []).reduce((sum, m) => sum + m.length, 0)
-        aLen -= discount(townNameForMatch(a))
-        bLen -= discount(townNameForMatch(b))
+        // 正規表現生成時は出現する「大字」「字」のうち省略可能なものをすべて省略可能として扱うため、
+        // ここでも同じ「大字」「字」の分だけ長さを差し引く。
+        const aLen = replaceOptionalAza(townNameForMatch(a), '').length
+        const bLen = replaceOptionalAza(townNameForMatch(b), '').length
 
         return bLen - aLen
       })
@@ -728,8 +731,18 @@ export const getTownRegexPatterns = async (
         ),
       )
 
+      // 数字か「数字 + の」で終わる町字名 (横地町７、牧町カ１の など) は、その前の部分と
+      // 同じ名前で番地データを持つ町字 (横地町 など) があると、地番 (横地町7、牧町カ1の1) と
+      // 区別できない。この場合は地番を優先し、町字名としては照合しない。
+      // 地番は 0 から始まらないため、0 で始まる数字 (大字柏原０８９４０ など) は対象外とする。
+      const looksLikeChiban = (name: string) => {
+        const base = name.match(/^(.*[^0-9])[1-9][0-9]*[のノ]?$/)?.[1]
+        return !!base && dataTownNames.has(stripAza(base))
+      }
+
       for (const town of towns) {
-        {
+        const endsWithDigit = /[0-9]$/.test(townNameForMatch(town))
+        if (!looksLikeChiban(townNameForMatch(town))) {
           const pattern = toRegexPattern(
             normalizeTownNameForPattern(townNameForMatch(town))
               // 以下住所マスターの町丁目に含まれる数字を正規表現に変換する
@@ -841,7 +854,8 @@ export const getTownRegexPatterns = async (
           )
           patterns.push([
             'originalTown' in town ? town.originalTown : town,
-            pattern,
+            // 数字で終わる町字名は、入力の数字の途中で切らない
+            endsWithDigit ? `${pattern}(?![0-9])` : pattern,
           ])
         }
 
