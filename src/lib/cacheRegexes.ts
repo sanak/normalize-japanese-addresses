@@ -587,11 +587,24 @@ const isKanjiNumberFollewedByCho = (targetTownName: string) => {
   return kanjiNumbers.length > 0
 }
 
+// 省略できる「大字」「字」を置き換える。数字の直後の「字」(下江守町２字 など) は、
+// 省略を許すと地番 (下江守町2) と区別できなくなるため、省略できないものとして残す。
+const replaceOptionalAza = (name: string, replacement: string) =>
+  name.replace(/([0-9]?)(大?字)/g, (match, digit) =>
+    digit ? match : replacement,
+  )
+
 // 横棒の表記揺れと「大字」「字」の省略を、照合パターンと衝突判定で同じように扱う。
 const normalizeTownNameForPattern = (name: string) =>
-  name
-    .replace(/[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]/g, '[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]')
-    .replace(/大?字/g, '(大?字)?')
+  replaceOptionalAza(
+    name.replace(/[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]/g, '[-－﹣−‐⁃‑‒–—﹘―⎯⏤ーｰ─━]'),
+    '(大?字)?',
+  )
+
+// 照合に使う町字名。入力は prenormalize で NFC になり、全角英数字は半角になるため、
+// 町字名も同じ形にそろえる。互換漢字 (U+FA46 の「渚」など) は NFC で別の文字に変わる。
+const townNameForMatch = (town: SingleMachiAza) =>
+  zen2han(machiAzaName(town).normalize('NFC'))
 
 export const getTownRegexPatterns = async (
   pref: SinglePrefecture,
@@ -603,14 +616,14 @@ export const getTownRegexPatterns = async (
     async () => {
       const api = await getTowns(pref, city, apiVersion)
       const pre_towns = api.data
-      const townSet = new Set(pre_towns.map((town) => machiAzaName(town)))
+      const townSet = new Set(pre_towns.map((town) => townNameForMatch(town)))
       // 数字表記（漢数字・全角/半角アラビア数字）の揺れを正規化した集合。
       // 「若水町３丁目」（koaza）のエイリアス「若水３丁目」と「若水三丁目」（chome）
       // のように、数字の表記が違うだけで実質的に同じ文字列になるケースの
       // コンフリクト検出に使う。
       const canonicalizeNumerals = (name: string) => kan2num(zen2han(name))
       const canonicalTownSet = new Set(
-        pre_towns.map((town) => canonicalizeNumerals(machiAzaName(town))),
+        pre_towns.map((town) => canonicalizeNumerals(townNameForMatch(town))),
       )
       const towns: (
         SingleMachiAza | (SingleMachiAza & { originalTown: SingleMachiAza })
@@ -625,7 +638,7 @@ export const getTownRegexPatterns = async (
       for (const town of pre_towns) {
         towns.push(town)
 
-        const originalTown = machiAzaName(town)
+        const originalTown = townNameForMatch(town)
         if (originalTown.indexOf('町') === -1) continue
         const townAbbr = originalTown.replace(/(?!^町)町/g, '') // NOTE: 冒頭の「町」は明らかに省略するべきではないので、除外
         if (
@@ -648,17 +661,12 @@ export const getTownRegexPatterns = async (
 
       // 少ない文字数の地名に対してミスマッチしないように文字の長さ順にソート
       towns.sort((a, b) => {
-        let aLen = machiAzaName(a).length
-        let bLen = machiAzaName(b).length
-
         // 「大字」「字」を含む場合、優先度を低く設定する。
         // 大字XX と XXYY、大字XX字YY と XXYY が存在するケースもあるので、 XXYY を先にマッチしたい。
-        // 正規表現生成時（toRegexPattern手前の /大?字/g 置換）は出現する「大字」「字」すべてを
-        // 省略可能として扱うため、ここでも出現するすべての「大字」「字」の分だけ長さを差し引く。
-        const discount = (name: string) =>
-          (name.match(/大?字/g) || []).reduce((sum, m) => sum + m.length, 0)
-        aLen -= discount(machiAzaName(a))
-        bLen -= discount(machiAzaName(b))
+        // 正規表現生成時は出現する「大字」「字」のうち省略可能なものをすべて省略可能として扱うため、
+        // ここでも同じ「大字」「字」の分だけ長さを差し引く。
+        const aLen = replaceOptionalAza(townNameForMatch(a), '').length
+        const bLen = replaceOptionalAza(townNameForMatch(b), '').length
 
         return bLen - aLen
       })
@@ -671,7 +679,7 @@ export const getTownRegexPatterns = async (
         /([^一二三四五六七八九十0-9０-９]+)([一二三四五六七八九十0-9０-９]+)(丁目?)/
       const chomeKeyCounts = new Map<string, number>()
       for (const town of towns) {
-        const chomeMatch = machiAzaName(town).match(chomeMatchPattern)
+        const chomeMatch = townNameForMatch(town).match(chomeMatchPattern)
         if (!chomeMatch) continue
         const key = `${chomeMatch[1]} ${canonicalizeNumerals(chomeMatch[2])}`
         chomeKeyCounts.set(key, (chomeKeyCounts.get(key) || 0) + 1)
@@ -705,26 +713,29 @@ export const getTownRegexPatterns = async (
       const stripAza = (name: string) =>
         canonicalizeNumerals(name.replace(/大?字/g, ''))
       const dataTownNames = new Set(
-        towns.filter(hasAddressData).map((t) => stripAza(machiAzaName(t))),
+        towns.filter(hasAddressData).map((t) => stripAza(townNameForMatch(t))),
       )
       const allowsLenientMatch = (
         t: SingleMachiAza | (SingleMachiAza & { originalTown: SingleMachiAza }),
       ) => {
         if (hasAddressData(t)) return true
-        const name = machiAzaName(t)
+        const name = townNameForMatch(t)
         const numIndex = name.search(/[壱一二三四五六七八九十0-9０-９]/)
         if (numIndex <= 0) return false
         return !dataTownNames.has(stripAza(name.slice(0, numIndex)))
       }
 
       const exactTownNames = new Set(
-        towns.map((town) => normalizeTownNameForPattern(machiAzaName(town))),
+        towns.map((town) =>
+          normalizeTownNameForPattern(townNameForMatch(town)),
+        ),
       )
 
       for (const town of towns) {
+        const endsWithDigit = /[0-9]$/.test(townNameForMatch(town))
         {
           const pattern = toRegexPattern(
-            normalizeTownNameForPattern(machiAzaName(town))
+            normalizeTownNameForPattern(townNameForMatch(town))
               // 以下住所マスターの町丁目に含まれる数字を正規表現に変換する
               // ABR データに含まれる算用数字にも漢数字の入力を許容する
               .replace(
@@ -834,7 +845,8 @@ export const getTownRegexPatterns = async (
           )
           patterns.push([
             'originalTown' in town ? town.originalTown : town,
-            pattern,
+            // 数字で終わる町字名は、入力の数字の途中で切らない
+            endsWithDigit ? `${pattern}(?![0-9])` : pattern,
           ])
         }
 
@@ -843,7 +855,7 @@ export const getTownRegexPatterns = async (
         // 対象にすると 稲荷元町三丁目字一番沼割 が 稲荷元町三丁目 より先に、南郷通十丁目北 が
         // 南郷通10丁目南 の入力に一致してしまう。
         {
-          const name = machiAzaName(town)
+          const name = townNameForMatch(town)
           const chomeMatch = name.match(chomeMatchPattern)
           // 番地・住居表示のデータを持たない町丁目は、「丁目」の記載を省略した
           // 緩いマッチの対象にしない（上の hyphenFallback と同じ理由）。
@@ -869,7 +881,7 @@ export const getTownRegexPatterns = async (
 
       // X丁目の丁目なしの数字だけ許容するため、最後に数字だけ追加していく
       for (const town of towns) {
-        const name = machiAzaName(town)
+        const name = townNameForMatch(town)
         const chomeMatch = name.match(chomeMatchPattern)
         if (
           !chomeMatch ||
